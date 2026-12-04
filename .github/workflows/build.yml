@@ -34,11 +34,13 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "17" }
 
-      - uses: android-actions/setup-android@v3
-
+      # O servidor do GitHub ja traz o Android SDK (ANDROID_HOME). Usamos o sdkmanager dele direto:
+      # a acao android-actions/setup-android quebrava aqui ("Failed to find package 'tools'").
       - name: Instalar SDK, NDK e CMake (versoes fixas)
         run: |
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-34" "build-tools;34.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
 
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.9" }
