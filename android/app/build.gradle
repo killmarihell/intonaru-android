@@ -1,0 +1,44 @@
+plugins { id "com.android.application" }
+
+// versao vem do workflow (tag v1.2 -> versionName 1.2); sem isso, usa 1.0 / 1
+def appVersion = (project.findProperty("appVersion") ?: "1.0").toString()
+def appCode    = (project.findProperty("appCode") ?: "1").toString().toInteger()
+// assinatura: se os Secrets do GitHub existirem, usa a chave deles; senao, a chave fixa pessoal.keystore
+def envOr = { String n, String d -> def v = System.getenv(n); (v == null || v.isEmpty()) ? d : v }
+
+android {
+    namespace "br.mjcdn.intonarumori"
+    compileSdk 34
+    ndkVersion "26.1.10909125"   // mesma versao que o workflow instala
+
+    defaultConfig {
+        applicationId "br.mjcdn.intonarumori"
+        minSdk 29                 // Android 10+ (permite salvar em Musica sem pedir permissao)
+        targetSdk 34
+        versionCode appCode
+        versionName appVersion
+        ndk { abiFilters "arm64-v8a", "armeabi-v7a", "x86_64" }
+    }
+    signingConfigs {
+        // Padrao: chave FIXA do projeto (uso pessoal): uma versao nova instala por cima sem apagar as gravacoes.
+        // Opcional: Secrets INTONARUMORI_KEYSTORE (caminho), _STORE_PASSWORD, _KEY_ALIAS, _KEY_PASSWORD (ver README).
+        pessoal {
+            storeFile file(envOr("INTONARUMORI_KEYSTORE", "pessoal.keystore"))
+            storePassword envOr("INTONARUMORI_STORE_PASSWORD", "intonarumori")
+            keyAlias envOr("INTONARUMORI_KEY_ALIAS", "intonarumori")
+            keyPassword envOr("INTONARUMORI_KEY_PASSWORD", "intonarumori")
+        }
+    }
+    buildTypes {
+        release {                 // release = C otimizado (o debug sai em -O0 e pode engasgar o audio)
+            minifyEnabled false
+            signingConfig signingConfigs.pessoal
+        }
+    }
+    externalNativeBuild { cmake { path "src/main/cpp/CMakeLists.txt" } }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint { checkReleaseBuilds false }
+}
